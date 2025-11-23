@@ -8,7 +8,7 @@
 
 <p align="center">
 	<!-- Si tienes un logo, colócalo en `assets/icons/images/logo.png` -->
-	<img src="assets/icons/images/logo.png" alt="Doña Rosa logo" width="180" />
+	<img src="https://e7.pngegg.com/pngimages/707/566/png-clipart-computer-icons-inventory-management-software-order-management-system-business-process-stool-text-logo.png" alt="Doña Rosa logo" width="180" />
 </p>
 
 ## Resumen ejecutivo
@@ -142,26 +142,7 @@ python scripts/setup_mysql_and_seeds.py
 
 ---
 
-## Estructura del proyecto (resumida)
-
-```
-.
-├── app/                    # Inicialización, router, contexto
-├── assets/                 # Imágenes, iconos y recursos estáticos
-├── build/                  # Scripts y plantillas para instalador
-├── config/                 # Settings, environment y database adapters
-├── core/                   # Seguridad, auth, logging y utilidades
-├── data/                   # Backups, logs y seeds
-├── models/                 # Modelos del dominio
-├── modules/                # Vistas agrupadas por funcionalidad
-├── services/               # Lógica de negocio y operaciones
-├── scripts/                # Scripts de instalación y utilidades
-├── ui/                     # Componentes de interfaz y estilos
-├── requirements.txt
-└── main.py                 # Launcher de la aplicación
-```
-
-He ampliado y detallado la estructura del proyecto para que sea más útil a desarrolladores y administradores. A continuación encontrarás un árbol más completo con los archivos y carpetas clave y una breve descripción de su propósito.
+## Estructura del proyecto 
 
 ```
 .
@@ -340,22 +321,3 @@ A: Comprueba `config/environment.py` y ejecuta `python scripts/test_mysql_connec
 Revisa `LICENSE` para detalles legales. Mantenedor: **Ezer Zúñiga** — abre un issue para soporte o propuestas de mejora.
 
 ---
-
-¿Qué deseas que haga ahora?
-
-- `commit`: Hacer commit directo en `main` con mensaje `docs: README profesional (español)`.
-- `branch`: Crear `docs/readme-profesional` y commitear los cambios.
-- `badges`: Añadir badges automáticos (CI, coverage) y placeholders de imágenes.
-- `short`: Generar `README_short.md` con resumen para vista pública.
-- `run`: Ejecutar la app localmente para verificar arranque y tomar capturas (autorización necesaria).
-
-
----
-
-¿Qué deseas que haga ahora?
-
-- `commit`: Hacer commit directo en `main` con mensaje `docs: README profesional (español)`.
-- `branch`: Crear `docs/readme-profesional` y commitear allí.
-- `badges`: Añadir badges automáticos (CI, coverage) y placeholders de imágenes.
-- `short`: Generar `README_short.md` con resumen para vista pública.
-- `run`: Ejecutar la app localmente para verificar arranque y tomar capturas (autorización necesaria).
