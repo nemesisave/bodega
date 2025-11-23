@@ -42,14 +42,25 @@ class Logger:
     def warning(self, message):
         self.logger.warning(message)
     
-    def error(self, message):
-        self.logger.error(message)
+    def error(self, message, *args, **kwargs):
+        # aceptar args/kwargs para permitir exc_info, stack_info, etc.
+        try:
+            self.logger.error(message, *args, **kwargs)
+        except TypeError:
+            # fallback simple
+            self.logger.error(message)
     
-    def debug(self, message):
-        self.logger.debug(message)
+    def debug(self, message, *args, **kwargs):
+        try:
+            self.logger.debug(message, *args, **kwargs)
+        except TypeError:
+            self.logger.debug(message)
     
-    def critical(self, message):
-        self.logger.critical(message)
+    def critical(self, message, *args, **kwargs):
+        try:
+            self.logger.critical(message, *args, **kwargs)
+        except TypeError:
+            self.logger.critical(message)
 
 # Instancia global
 logger = Logger()

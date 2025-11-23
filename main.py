@@ -54,8 +54,39 @@ class DoñaRosaApp:
         self.root = tk.Tk()
         self.root.title("Doña Rosa - Sistema de Gestión")
 
-        self.root.geometry("420x460")
-        self.root.minsize(420, 420)
+        # Abrir la ventana en pantalla completa (maximizada en Windows)
+        try:
+            # 'zoomed' funciona en Windows para maximizar la ventana sin ocultar barra
+            self.root.state('zoomed')
+        except Exception:
+            try:
+                # alternativa: usar fullscreen (sin decoración)
+                self.root.attributes('-fullscreen', True)
+            except Exception:
+                # fallback a un tamaño razonable
+                self.root.geometry("1024x768")
+        self.root.minsize(800, 600)
+
+        # Atajo: presionar Esc sale del modo fullscreen/maximizado (útil durante desarrollo)
+        def _exit_fullscreen(event=None):
+            try:
+                # quitar atributo fullscreen si está activo
+                try:
+                    self.root.attributes('-fullscreen', False)
+                except Exception:
+                    pass
+                # restaurar ventana normal si estaba maximizda
+                try:
+                    self.root.state('normal')
+                except Exception:
+                    pass
+            except Exception:
+                pass
+
+        try:
+            self.root.bind('<Escape>', _exit_fullscreen)
+        except Exception:
+            pass
 
         try:
             self.root.configure(bg="#e9eef2")
@@ -77,7 +108,6 @@ class DoñaRosaApp:
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        self._center_window()
 
     def _set_window_icon(self):
         try:

@@ -237,6 +237,11 @@ class CustomButton(ttk.Button):
             s.map('Success.TButton', background=[('active', '#219a52'), ('disabled', '#9fb7e0')])
             s.configure('Danger.TButton', background='#DC3545', foreground='#FFFFFF', padding=6)
             s.map('Danger.TButton', background=[('active', '#c0392b'), ('disabled', '#e6a1a6')])
+            # Accent / Orange (para el botón del mockup)
+            s.configure('Accent.TButton', background='#E76F22', foreground='#FFFFFF', padding=10)
+            s.map('Accent.TButton', background=[('active', '#d95f12'), ('disabled', '#f1bca0')])
+            s.configure('Accent.TButton.Hover', background='#d95f12', foreground='#FFFFFF')
+            s.configure('Accent.TButton.Disabled', background='#f1bca0', foreground='#ffffff')
         except Exception:
             # algunos temas no permiten configurar ciertas propiedades; ignorar fallos
             pass

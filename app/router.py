@@ -137,7 +137,11 @@ class Router:
             logger.info(f"Navegación a: {route_name}")
             
         except Exception as e:
-            logger.error(f"Error en navegación a {route_name}: {e}")
+            # loguear con traceback completo para poder depurar
+            try:
+                logger.error(f"Error en navegación a {route_name}: {e}", exc_info=True)
+            except Exception:
+                logger.error(f"Error en navegación a {route_name}: {e}")
             self.show_error("Error de Navegación", f"No se pudo cargar la vista: {route_name}")
     
     def _update_window_title(self, route_name: str):
