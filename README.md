@@ -35,7 +35,7 @@ Doña Rosa es una aplicación de escritorio escrita en Python orientada a la ges
 
 > Añade capturas en `assets/icons/images/` y referencia aquí: 
 
-![Captura principal](assets/icons/images/screenshot_main.png)
+![Captura principal](assets/icons/images/BODEGA.jpg)
 
 > Si no tienes imágenes aún, puedo crear placeholders o ayudarte a generar capturas locales.
 
@@ -100,123 +100,256 @@ DB_HOST=localhost
 DB_PORT=3306
 DB_USER=root
 DB_PASS=secret
-DB_NAME=doña_rosa
-DEBUG=True
-SECRET_KEY=clave_secreta
-```
+# Doña Rosa — Sistema Integral de Gestión Comercial
 
-Revisa `config/settings.py` y `config/database.py` para personalizar adaptadores y rutas de datos.
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Status](https://img.shields.io/badge/status-active-brightgreen)]()
 
-## Estructura del proyecto
+<p align="center">
+	<!-- Si tienes un logo, colócalo en `assets/icons/images/logo.png` -->
+	<img src="assets/icons/images/logo.png" alt="Doña Rosa logo" width="180" />
+</p>
 
-Estructura resumida del repositorio (extracto):
+## Resumen
 
-```
-.
-├── app/
-│   ├── app_context.py
-│   ├── controller.py
-│   └── router.py
-├── config/
-│   ├── database.py
-│   ├── environment.py
-│   └── settings.py
-├── core/
-│   ├── auth.py
-│   ├── security.py
-│   └── logger.py
-├── modules/
-│   ├── inicio/
-│   ├── inventario/
-│   └── procesos/
-├── models/
-├── services/
-├── ui/
-│   ├── components/
-│   └── login/
-├── scripts/
-└── requirements.txt
-```
+Doña Rosa es una aplicación de escritorio desarrollada en Python para la gestión integral de bodegas y comercios minoristas. Ofrece módulos para inventario, ventas (con tickets), compras, proveedores, trabajadores, reportes y utilidades de respaldo/restauración.
 
-## Desarrollo y pruebas
+### Objetivo
 
-- Usa un entorno virtual para desarrollo.
-- Activa el logging con `core/logger.py` para depuración.
-- Para pruebas unitarias instala `pytest` y añade tests en una carpeta `tests/`.
+Facilitar las operaciones diarias, reducir pérdidas por rotura de stock y gestionar la información comercial y administrativa desde una interfaz sencilla y modular.
 
-## Contribuir
+## Badges y estado
 
-1. Fork del repositorio.
-2. Crea una rama: `feature/<descripción>` o `fix/<descripción>`.
-3. Añade tests y documentación para cambios relevantes.
-4. Envía un Pull Request describiendo los cambios y pasos para reproducir.
-
-## Licencia y contacto
-
-Revisa `LICENSE` para detalles legales. Para soporte técnico abre un issue en GitHub o contacta al mantenedor: **Ezer Zúñiga**.
+- **Lenguaje:** Python 3.8+ (recomendado 3.10/3.11)
+- **Estado:** Activo / En desarrollo
+- **Licencia:** Revisar `LICENSE`
 
 ---
 
-¿Quieres que realice alguna de las acciones siguientes?
+## Contenido profesional añadido
 
-- Hacer commit de este `README.md` en la rama `main` con el mensaje: `docs: README profesional (español)`.
-- Crear una rama `docs/readme-profesional` y commitear los cambios.
-- Añadir badges adicionales (build, coverage) y capturas de pantalla reales.
-- Generar un `README_short.md` resumido para la vista pública.
+- Documentación estructurada (instalación, configuración, uso, despliegue).
+- Guía de desarrollo (entorno, pruebas, linting).
+- Sección de empaquetado y creación de instalador (`build/installer.iss` existe).
+- Guía de contribución y checklist de PR.
+- Sección de seguridad y buenas prácticas.
 
-Responde con `commit`, `branch`, `badges`, `short` o `run` (para que ejecute la app localmente y capture pantallas si lo autorizas).
+---
 
-# do-a-rosa-management-system
-Sistema de gestión para la bodega “Doña Rosa”, diseñado para controlar inventario, registrar ventas, generar reportes y administrar productos de forma rápida y eficiente. Desarrollado en Python.
+## Índice
 
-## Nueva estructura implementada
+1. [Requisitos](#requisitos)
+2. [Instalación y ejecución](#instalaci%C3%B3n-y-ejecuci%C3%B3n)
+3. [Configuración](#configuraci%C3%B3n)
+4. [Inicialización de la base de datos](#inicializaci%C3%B3n-de-la-base-de-datos)
+5. [Uso rápido](#uso-r%C3%A1pido)
+6. [Estructura del proyecto](#estructura-del-proyecto)
+7. [Desarrollo y pruebas](#desarrollo-y-pruebas)
+8. [Empaquetado y distribución](#empaquetado-y-distribuci%C3%B3n)
+9. [Seguridad](#seguridad)
+10. [Contribuir](#contribuir)
+11. [FAQ y troubleshooting](#faq-y-troubleshooting)
+12. [Licencia y contacto](#licencia-y-contacto)
 
-doña-rosa-bodega/
-	- `src/`
-		- `core/` (config, database, security, utils)
-		- `ui/`
-			- `login/` (`login_view.py`)
-			- `main/` (`main_window.py`, `menu_config.py`)
-			- `components/` (`styles.py`)
-		- `modules/` (stubs para `inventario`, `usuarios`, etc.)
-		- `app.py` (entrypoint del paquete)
-	- `data/` (base de datos `bodega.db`, `usuarios_bodega.json`)
-	- `assets/`
-	- `run.py` (launcher raíz)
+---
 
-## Cómo ejecutar
+## Requisitos
 
-1. (Opcional) Crear y activar un entorno virtual.
-2. Instalar dependencias (solo si las necesitas, p.ej. `matplotlib`):
+- Python 3.8+ (3.10/3.11 recomendado)
+- `pip` (última versión recomendada)
+- MySQL (opcional: para despliegues centrales)
+- Windows / macOS / Linux (la app es multiplataforma; instrucciones centradas en Windows)
 
-```powershell
-python -m pip install matplotlib
-```
+## Instalación y ejecución
 
-3. Ejecutar la app desde la raíz:
+Sigue estos pasos desde la raíz del proyecto.
 
-```powershell
-python run.py
-```
-
-Notas:
-- He reutilizado tu código existente: la lógica de login y la interfaz principal están copiadas a `src/ui/*` y adaptadas para usar rutas centrales en `src/core/config.py`.
-- No eliminé los archivos originales en la raíz; si quieres que borre los archivos raíz antiguos (para evitar duplicados) lo hago en la siguiente iteración.
-
-Si quieres que complete más componentes (por ejemplo, todas las vistas en `src/ui/views_*`, separar componentes `buttons/dialogs/tables` o mover `assets/` dentro de `src/`), dime y lo hago. También puedo ejecutar la app aquí para comprobar arranque (necesito confirmación para abrir ventanas en tu máquina).
-
-## Mejoras UI/UX aplicadas
-
-- **Tema centralizado:** se agregó `ui/styles/theme.py` que unifica paleta, tipografías y estilos ttk.
-- **Responsividad básica:** el tema escala fuentes según tamaño de ventana y las vistas usan reglas para centrado y tamaños máximos.
-- **Consistencia de componentes:** los botones, tablas y modales usan estilos ttk homogéneos para apariencia profesional.
-
-Cómo probar:
+Windows (PowerShell):
 
 ```powershell
-# Activar entorno virtual si usas uno
-& ".\.venv\Scripts\Activate.ps1"
+# 1) Activar entorno virtual (si existe)
+& "C:/Users/jose/Desktop/PROYECTOS GIT/Sistema-Integral-de-Gesti-n-Comercial/.venv/Scripts/Activate.ps1"
+
+# 2) Actualizar pip e instalar dependencias
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# 3) (Opcional) Inicializar base de datos y seeds
+python scripts/setup_mysql_and_seeds.py
+
+# 4) Ejecutar la aplicación
 python main.py
 ```
 
-Si quieres que aplique un rediseño visual más agresivo (íconos vectoriales, paleta alternativa, modo oscuro automático o layout flotante), indícame el objetivo visual y lo implemento.
+Linux / macOS (bash):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python scripts/setup_mysql_and_seeds.py
+python main.py
+```
+
+### Ejecutar en modo debug
+
+Si `config/settings.py` contempla una variable `DEBUG`, actívala para logging detallado. También puedes ejecutar con:
+
+```powershell
+python main.py --debug
+```
+
+Si tu proyecto no maneja argumentos, revisa `app/app_context.py` o `main.py` para opciones disponibles.
+
+---
+
+## Configuración
+
+Crea un archivo `.env` en la raíz (o ajusta `config/environment.py`) con las variables necesarias:
+
+```env
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASS=secret
+DB_NAME=dona_rosa
+DEBUG=True
+SECRET_KEY=clave_segura
+```
+
+Revisa `config/settings.py` para rutas relativas, backends soportados y opciones de logging.
+
+## Inicialización de la base de datos
+
+- Si usas MySQL: asegúrate de crear la base de datos y el usuario antes de ejecutar `scripts/setup_mysql_and_seeds.py`.
+- El script `scripts/seed_data.py` contiene datos de ejemplo y usuarios iniciales (revisa `data/seeds/`).
+- Si mantienes SQLite/local, revisa `config/database.py` para el path de archivo.
+
+---
+
+## Uso rápido
+
+1. Ejecuta la app: `python main.py`.
+2. En pantalla de login usa el usuario seed (ver `data/seeds/seed_data.py` o `scripts/seed_data.py`).
+3. Navega a `Módulos → Inventario` para gestionar productos y stock.
+4. Registra ventas en `Procesos → Venta` y genera tickets.
+
+Comandos útiles (scripts incluidos):
+
+- `scripts/test_mysql_connection.py` — verifica conexión a la base de datos.
+- `scripts/setup_mysql_and_seeds.py` — crea tablas y carga datos iniciales.
+
+---
+
+## Estructura del proyecto (detalle)
+
+```
+.
+├── app/                    # Inicialización, router y contexto
+├── assets/                 # Imágenes, iconos y recursos estáticos
+├── config/                 # Settings, environment y database adapters
+├── core/                   # Seguridad, auth, logging y utilidades
+├── data/                   # Backups, logs y seeds
+├── models/                 # Modelos del dominio
+├── modules/                # Vistas agrupadas por funcionalidad
+├── services/               # Lógica de negocio y operaciones
+├── scripts/                # Scripts de instalación y utilidades
+├── ui/                     # Componentes de interfaz y estilos
+├── build/                  # Scripts y configuraciones de empaquetado
+├── requirements.txt
+└── main.py                 # Launcher de la aplicación
+```
+
+Cada módulo en `modules/` contiene una vista principal y posibles subcomponentes. Revisa `ui/components` para elementos reutilizables.
+
+---
+
+## Desarrollo y pruebas
+
+- Instala `pre-commit` y linters (opcional):
+
+```powershell
+python -m pip install pre-commit black flake8 isort
+pre-commit install
+```
+
+- Ejecuta tests con `pytest` (si están disponibles):
+
+```powershell
+python -m pip install pytest
+pytest -q
+```
+
+- Formatea con `black` y organiza imports con `isort` antes de commitear.
+
+---
+
+## Empaquetado y distribución
+
+Hay archivos para construcción de instaladores en `build/installer.iss`. Para generar un instalador en Windows puedes usar Inno Setup con el archivo `build/installer.iss`.
+
+Ejemplo rápido (Windows):
+
+1. Empaqueta la aplicación con PyInstaller (si corresponde): `pyinstaller --onefile main.py`.
+2. Usa Inno Setup para crear un instalador a partir del ejecutable y assets.
+
+Revisa `build.ps1` que ya existe para pasos automatizados en PowerShell.
+
+---
+
+## Seguridad
+
+- Nunca incluyas credenciales en el repositorio. Usa `.env` o variables de entorno.
+- Asegura backups y acceso a la base de datos con credenciales de mínimo privilegio.
+- Valida entradas de usuario y evita ejecutar comandos del sistema con entradas sin sanitizar.
+
+Si quieres, puedo agregar una sección detallada de mitigaciones (XSS/SQLi, cifrado de secrets, rotación de claves).
+
+---
+
+## Contribuir
+
+Guía rápida para colaboradores:
+
+1. Fork → crea una rama: `feature/descripcion` o `fix/descripcion`.
+2. Implementa cambios y añade tests cuando aplique.
+3. Ejecuta linters y formateadores.
+4. Abre PR con descripción clara, cambios y pasos para probar.
+
+PR checklist (sugerido):
+
+- [ ] Tests añadidos o actualizados
+- [ ] Documentación actualizada si aplica
+- [ ] Código formateado (`black`) y liberado de warnings (`flake8`)
+
+---
+
+## FAQ y troubleshooting
+
+Q: La app no arranca y veo error de dependencias.
+
+A: Actualiza pip y reinstala `requirements.txt`. Si el error persiste, revisa `core/logger.py` para la traza y comparte el error.
+
+Q: Error de conexión a MySQL.
+
+A: Verifica `config/environment.py` y prueba `python scripts/test_mysql_connection.py`.
+
+Si quieres, puedo añadir una sección más extensa de troubleshooting con errores comunes y soluciones.
+
+---
+
+## Licencia y contacto
+
+Revisa `LICENSE` en la raíz del repositorio. Mantenedor: **Ezer Zúñiga** — crea un issue para soporte o mejoras.
+
+---
+
+¿Qué deseas que haga ahora?
+
+- `commit`: Hacer commit directo en `main` con mensaje `docs: README profesional (español)`.
+- `branch`: Crear `docs/readme-profesional` y commitear allí.
+- `badges`: Añadir badges automáticos (CI, coverage) y placeholders de imágenes.
+- `short`: Generar `README_short.md` con resumen para vista pública.
+- `run`: Ejecutar la app localmente para verificar arranque y tomar capturas (autorización necesaria).
