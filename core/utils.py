@@ -1,115 +1,139 @@
-import tkinter as tk
-from tkinter import messagebox
-from datetime import datetime, date
-from typing import Any, Dict, List
+import re
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from tkinter import Misc, messagebox
+from typing import ClassVar, Literal, Optional, Union
+
 from .logger import logger
 
-class Utils:
-    """Funciones utilitarias para la aplicación"""
-    
-    @staticmethod
-    def format_currency(amount: float) -> str:
-        """Formatear número como moneda chilena"""
-        try:
-            return f"${amount:,.0f}".replace(",", ".")
-        except (ValueError, TypeError):
-            return "$0"
-    
-    @staticmethod
-    def format_rut(rut: str) -> str:
-        """Formatear RUT chileno"""
-        try:
-            rut = rut.upper().replace(".", "").replace("-", "").strip()
-            if not rut:
-                return ""
-            
-            cuerpo = rut[:-1]
-            dv = rut[-1]
-            
-            # Formatear con puntos y guión
-            rut_formateado = ""
-            for i, char in enumerate(reversed(cuerpo)):
-                if i > 0 and i % 3 == 0:
-                    rut_formateado = "." + rut_formateado
-                rut_formateado = char + rut_formateado
-            
-            return f"{rut_formateado}-{dv}"
-        except Exception:
-            return rut
-    
-    @staticmethod
-    def parse_date(date_str: str) -> date:
-        """Parsear fecha desde string"""
-        try:
-            if isinstance(date_str, date):
-                return date_str
-            formats = ['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y']
-            for fmt in formats:
-                try:
-                    return datetime.strptime(date_str, fmt).date()
-                except ValueError:
-                    continue
-            raise ValueError(f"Formato de fecha no reconocido: {date_str}")
-        except Exception as e:
-            logger.error(f"Error parseando fecha: {e}")
-            raise
-    
-    @staticmethod
-    def format_date(date_obj: date) -> str:
-        """Formatear fecha como string"""
-        try:
-            if isinstance(date_obj, str):
-                return date_obj
-            return date_obj.strftime('%d/%m/%Y')
-        except Exception:
-            return ""
-    
-    @staticmethod
-    def show_message(parent, title: str, message: str, type: str = "info"):
-        """Mostrar mensaje al usuario"""
-        if type == "info":
-            messagebox.showinfo(title, message, parent=parent)
-        elif type == "warning":
-            messagebox.showwarning(title, message, parent=parent)
-        elif type == "error":
-            messagebox.showerror(title, message, parent=parent)
-        elif type == "question":
-            return messagebox.askyesno(title, message, parent=parent)
-        return None
-    
-    @staticmethod
-    def validate_email(email: str) -> bool:
-        """Validar formato de email"""
-        import re
-        pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-        return bool(re.match(pattern, email))
-    
-    @staticmethod
-    def calculate_age(birth_date: date) -> int:
-        """Calcular edad desde fecha de nacimiento"""
-        today = date.today()
-        return today.year - birth_date.year - (
-            (today.month, today.day) < (birth_date.month, birth_date.day)
-        )
-    
-    @staticmethod
-    def center_window(window, width: int = None, height: int = None):
-        """Centrar ventana en la pantalla"""
-        window.update_idletasks()
-        # If explicit size provided, use it for positioning (don't override)
-        if width and height:
-            w = width
-            h = height
-        else:
-            w = window.winfo_width()
-            h = window.winfo_height()
+MessageType = Literal["info", "warning", "error", "question"]
+Numeric = Union[int, float, Decimal, str]
+DateLike = Union[date, datetime, str]
 
-        x = (window.winfo_screenwidth() // 2) - (w // 2)
-        y = (window.winfo_screenheight() // 2) - (h // 2)
-        if width and height:
-            window.geometry(f"{width}x{height}+{x}+{y}")
+class Utils:
+    """Colección de utilidades reutilizables para la aplicación."""
+
+    _CURRENCY_SYMBOL: ClassVar[str] = "$"
+    _CURRENCY_QUANTIZE: ClassVar[Decimal] = Decimal("1")
+    _DATE_FORMATS: ClassVar[tuple[str, ...]] = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y")
+    _OUTPUT_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
+    _EMAIL_REGEX: ClassVar[re.Pattern[str]] = re.compile(r"^[\w\.-]+@[\w\.-]+\.[a-zA-Z]{2,}$")
+    _RUT_GROUP_SIZE: ClassVar[int] = 3
+    
+    @staticmethod
+    def _to_decimal(amount: Numeric) -> Decimal:
+        return Decimal(str(amount))
+    
+    @classmethod
+    def format_currency(cls, amount: Optional[Numeric]) -> str:
+        """Formatea números como moneda chilena con separador de miles."""
+        if amount is None:
+            return f"{cls._CURRENCY_SYMBOL}0"
+        try:
+            value = cls._to_decimal(amount).quantize(cls._CURRENCY_QUANTIZE, rounding=ROUND_HALF_UP)
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            logger.warning("Valor inválido para format_currency: %s", exc)
+            return f"{cls._CURRENCY_SYMBOL}0"
+        formatted = f"{value:,.0f}".replace(",", ".")
+        return f"{cls._CURRENCY_SYMBOL}{formatted}"
+    
+    @classmethod
+    def format_rut(cls, rut: Optional[str]) -> str:
+        """Formatea el RUT chileno añadiendo puntos y dígito verificador."""
+        if not rut:
+            return ""
+        cleaned = rut.upper().replace(".", "").replace("-", "").strip()
+        if len(cleaned) < 2:
+            return cleaned
+
+        cuerpo, dv = cleaned[:-1], cleaned[-1]
+        grupos = []
+        while cuerpo:
+            grupos.insert(0, cuerpo[-cls._RUT_GROUP_SIZE :])
+            cuerpo = cuerpo[:-cls._RUT_GROUP_SIZE]
+        cuerpo_formateado = ".".join(grupos)
+        return f"{cuerpo_formateado}-{dv}"
+
+    @classmethod
+    def parse_date(cls, date_input: DateLike) -> date:
+        """Convierte distintas representaciones de fecha a date."""
+        if isinstance(date_input, datetime):
+            return date_input.date()
+        if isinstance(date_input, date):
+            return date_input
+
+        if not isinstance(date_input, str):
+            raise ValueError("El valor proporcionado no es una fecha válida")
+
+        for fmt in cls._DATE_FORMATS:
+            try:
+                return datetime.strptime(date_input.strip(), fmt).date()
+            except ValueError:
+                continue
+        logger.error("Formato de fecha no reconocido: %s", date_input)
+        raise ValueError(f"Formato de fecha no reconocido: {date_input}")
+    
+    @staticmethod
+    def format_date(date_obj: Optional[DateLike]) -> str:
+        """Entrega la fecha en formato dd/mm/YYYY."""
+        if date_obj is None:
+            return ""
+        if isinstance(date_obj, str):
+            return date_obj
+        try:
+            normalized = Utils.parse_date(date_obj)
+        except ValueError:
+            return ""
+        return normalized.strftime(Utils._OUTPUT_DATE_FORMAT)
+    
+    @staticmethod
+    def show_message(
+        parent: Optional[Misc],
+        title: str,
+        message: str,
+        message_type: MessageType = "info",
+    ) -> Optional[bool]:
+        """Muestra un cuadro de diálogo estándar y retorna respuesta en preguntas."""
+        dialogs = {
+            "info": messagebox.showinfo,
+            "warning": messagebox.showwarning,
+            "error": messagebox.showerror,
+            "question": messagebox.askyesno,
+        }
+        dialog = dialogs.get(message_type)
+        if not dialog:
+            logger.warning("Tipo de mensaje no soportado: %s", message_type)
+            return None
+        return dialog(title, message, parent=parent)
+    
+    @staticmethod
+    def validate_email(email: Optional[str]) -> bool:
+        """Valida el formato general de un correo electrónico."""
+        if not email:
+            return False
+        return bool(Utils._EMAIL_REGEX.match(email.strip()))
+    
+    @staticmethod
+    def calculate_age(birth_date: DateLike) -> int:
+        """Calcula la edad a partir de la fecha de nacimiento."""
+        birth = Utils.parse_date(birth_date)
+        today = date.today()
+        return today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
+    
+    @staticmethod
+    def center_window(window: Misc, width: Optional[int] = None, height: Optional[int] = None) -> None:
+        """Centra una ventana de Tkinter en la pantalla."""
+        window.update_idletasks()
+        if width is not None and height is not None:
+            w, h = width, height
         else:
-            window.geometry(f"{w}x{h}+{x}+{y}")
+            w, h = window.winfo_width(), window.winfo_height()
+
+        screen_width = window.winfo_screenwidth()
+        screen_height = window.winfo_screenheight()
+        x = (screen_width // 2) - (w // 2)
+        y = (screen_height // 2) - (h // 2)
+        window.geometry(f"{w}x{h}+{x}+{y}")
 
 # Instancia global
 utils = Utils()

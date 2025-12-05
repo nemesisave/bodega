@@ -212,7 +212,7 @@ class CompraView(BaseView):
         self.subtotal_label = ttk.Label(totals_frame, text="$0", style="Subtitle.TLabel")
         self.subtotal_label.grid(row=0, column=1, sticky="e")
         
-        ttk.Label(totals_frame, text="IVA (19%):", style="Normal.TLabel").grid(
+        ttk.Label(totals_frame, text="IGV (18%):", style="Normal.TLabel").grid(
             row=1, column=0, sticky="w"
         )
         self.iva_label = ttk.Label(totals_frame, text="$0", style="Normal.TLabel")

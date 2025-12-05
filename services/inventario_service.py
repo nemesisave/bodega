@@ -135,10 +135,12 @@ class InventarioService:
         try:
             conn = db.get_connection()
             cursor = conn.cursor()
+            adapt_query = db.adapt_query
             
             # Obtener stock actual
-            query_stock = "SELECT stock_actual FROM productos WHERE id = ?"
-            result = cursor.execute(query_stock, (producto_id,)).fetchone()
+            query_stock = adapt_query("SELECT stock_actual FROM productos WHERE id = ?")
+            cursor.execute(query_stock, (producto_id,))
+            result = cursor.fetchone()
             
             if not result:
                 raise ValidationError("Producto no encontrado")
@@ -156,7 +158,7 @@ class InventarioService:
                 return True
             
             # Actualizar stock
-            query_update = "UPDATE productos SET stock_actual = ? WHERE id = ?"
+            query_update = adapt_query("UPDATE productos SET stock_actual = ? WHERE id = ?")
             cursor.execute(query_update, (nueva_cantidad, producto_id))
             
             # Registrar movimiento

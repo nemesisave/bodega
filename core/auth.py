@@ -1,201 +1,172 @@
+from typing import Optional, List, Dict, Any
 from config.database import db
 from models.usuario import Usuario
-from core.exceptions import AuthenticationError, ValidationError
+from core.exceptions import AuthenticationError, ValidationError, DatabaseError
 from core.logger import logger
 from core.security import security
 from datetime import datetime
 
+
 class AuthService:
-    """Servicio de autenticación y gestión de usuarios"""
-    
-    _current_user = None
-    
+    """Servicio de autenticación y gestión de usuarios."""
+
+    _current_user: Optional[Usuario] = None
+
+    @classmethod
+    def _row_to_usuario(cls, row: Dict[str, Any]) -> Usuario:
+        created_at_value = row.get("created_at")
+        if isinstance(created_at_value, str):
+            created_at = datetime.fromisoformat(created_at_value) if created_at_value else None
+        else:
+            created_at = created_at_value
+
+        return Usuario(
+            id=row.get("id"),
+            username=row.get("username"),
+            password_hash=row.get("password_hash"),
+            nombre=row.get("nombre"),
+            email=row.get("email"),
+            rol=row.get("rol"),
+            activo=row.get("activo"),
+            created_at=created_at,
+        )
+
     @classmethod
     def login(cls, username: str, password: str) -> Usuario:
-        """Iniciar sesión"""
+        if not username or not password:
+            raise AuthenticationError("Usuario y contraseña son requeridos")
+
+        query = "SELECT * FROM usuarios WHERE username = ? AND activo = 1"
         try:
-            if not username or not password:
-                raise AuthenticationError("Usuario y contraseña son requeridos")
-            
-            # Buscar usuario
-            query = "SELECT * FROM usuarios WHERE username = ? AND activo = 1"
-            result = db.execute_query(query, (username,))
-            
-            if not result:
-                raise AuthenticationError("Usuario o contraseña incorrectos")
-            
-            usuario_data = dict(result[0])
-            
-            # Verificar contraseña
-            if not security.verify_password(password, usuario_data['password_hash']):
-                raise AuthenticationError("Usuario o contraseña incorrectos")
-            
-            # Crear objeto usuario
-            usuario = Usuario(
-                id=usuario_data['id'],
-                username=usuario_data['username'],
-                password_hash=usuario_data['password_hash'],
-                nombre=usuario_data['nombre'],
-                email=usuario_data['email'],
-                rol=usuario_data['rol'],
-                activo=usuario_data['activo'],
-                created_at=datetime.fromisoformat(usuario_data['created_at']) if usuario_data['created_at'] else None
-            )
-            
-            cls._current_user = usuario
-            logger.info(f"Usuario {username} ha iniciado sesión")
-            return usuario
-            
-        except AuthenticationError:
-            raise
+            results = db.execute_query(query, (username,))
         except Exception as e:
-            logger.error(f"Error en login: {e}")
-            raise AuthenticationError("Error al iniciar sesión")
-    
+            logger.exception("Error ejecutando consulta de login")
+            raise DatabaseError("Error al acceder a la base de datos") from e
+
+        if not results:
+            raise AuthenticationError("Usuario o contraseña incorrectos")
+
+        usuario_data = dict(results[0])
+
+        if not security.verify_password(password, usuario_data.get("password_hash")):
+            raise AuthenticationError("Usuario o contraseña incorrectos")
+
+        usuario = cls._row_to_usuario(usuario_data)
+        cls._current_user = usuario
+        logger.info("Usuario %s ha iniciado sesión", username)
+        return usuario
+
     @classmethod
-    def logout(cls):
-        """Cerrar sesión"""
+    def logout(cls) -> None:
         if cls._current_user:
-            logger.info(f"Usuario {cls._current_user.username} ha cerrado sesión")
+            logger.info("Usuario %s ha cerrado sesión", getattr(cls._current_user, "username", "<unknown>"))
             cls._current_user = None
-    
+
     @classmethod
-    def get_current_user(cls) -> Usuario:
-        """Obtener usuario actual"""
+    def get_current_user(cls) -> Optional[Usuario]:
         return cls._current_user
-    
+
     @classmethod
     def is_authenticated(cls) -> bool:
-        """Verificar si hay usuario autenticado"""
         return cls._current_user is not None
-    
+
     @classmethod
     def has_permission(cls, permission: str) -> bool:
-        """Verificar si el usuario actual tiene un permiso"""
         if not cls._current_user:
             return False
-        
-        if cls._current_user.rol == 'admin':
+
+        if getattr(cls._current_user, "rol", None) == "admin":
             return True
-        
-        # Permisos para trabajador
-        trabajador_permissions = ['ventas', 'consulta']
+
+        trabajador_permissions = ["ventas", "consulta"]
         return permission in trabajador_permissions
-    
+
     @classmethod
     def cambiar_password(cls, current_password: str, new_password: str) -> bool:
-        """Cambiar contraseña del usuario actual"""
+        if not cls._current_user:
+            raise AuthenticationError("No hay usuario autenticado")
+
+        if not security.verify_password(current_password, cls._current_user.password_hash):
+            raise AuthenticationError("Contraseña actual incorrecta")
+
+        if len(new_password) < 6:
+            raise ValidationError("La nueva contraseña debe tener al menos 6 caracteres")
+
         try:
-            if not cls._current_user:
-                raise AuthenticationError("No hay usuario autenticado")
-            
-            # Verificar contraseña actual
-            if not security.verify_password(current_password, cls._current_user.password_hash):
-                raise AuthenticationError("Contraseña actual incorrecta")
-            
-            # Validar nueva contraseña
-            if len(new_password) < 6:
-                raise ValidationError("La nueva contraseña debe tener al menos 6 caracteres")
-            
-            # Hashear nueva contraseña
             new_password_hash = security.hash_password(new_password)
-            
-            # Actualizar en base de datos
             query = "UPDATE usuarios SET password_hash = ? WHERE id = ?"
             db.execute_query(query, (new_password_hash, cls._current_user.id))
-            
-            # Actualizar en objeto usuario
             cls._current_user.password_hash = new_password_hash
-            
-            logger.info(f"Contraseña cambiada para usuario {cls._current_user.username}")
+            logger.info("Contraseña cambiada para usuario %s", cls._current_user.username)
             return True
-            
         except (AuthenticationError, ValidationError):
             raise
         except Exception as e:
-            logger.error(f"Error cambiando contraseña: {e}")
-            raise AuthenticationError("Error al cambiar contraseña")
-    
+            logger.exception("Error cambiando contraseña")
+            raise DatabaseError("Error al cambiar contraseña") from e
+
     @classmethod
     def crear_usuario(cls, usuario: Usuario, password: str) -> int:
-        """Crear nuevo usuario (solo admin)"""
+        if not cls._current_user or getattr(cls._current_user, "rol", None) != "admin":
+            raise AuthenticationError("No tiene permisos para crear usuarios")
+
+        if not usuario.username or not password:
+            raise ValidationError("Usuario y contraseña son obligatorios")
+
+        if len(password) < 6:
+            raise ValidationError("La contraseña debe tener al menos 6 caracteres")
+
+        if usuario.email and not security.validate_email(usuario.email):
+            raise ValidationError("Email inválido")
+
         try:
-            if not cls._current_user or cls._current_user.rol != 'admin':
-                raise AuthenticationError("No tiene permisos para crear usuarios")
-            
-            # Validaciones
-            if not usuario.username or not password:
-                raise ValidationError("Usuario y contraseña son obligatorios")
-            
-            if len(password) < 6:
-                raise ValidationError("La contraseña debe tener al menos 6 caracteres")
-            
-            if usuario.email and not security.validate_email(usuario.email):
-                raise ValidationError("Email inválido")
-            
-            # Verificar si el usuario ya existe
             query_check = "SELECT id FROM usuarios WHERE username = ?"
             existing = db.execute_query(query_check, (usuario.username,))
             if existing:
                 raise ValidationError("El nombre de usuario ya existe")
-            
-            # Hashear contraseña
+
             password_hash = security.hash_password(password)
             usuario.password_hash = password_hash
-            
-            # Insertar usuario
-            query = """
-                INSERT INTO usuarios 
-                (username, password_hash, nombre, email, rol, activo)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """
+
+            query = (
+                "INSERT INTO usuarios (username, password_hash, nombre, email, rol, activo) "
+                "VALUES (?, ?, ?, ?, ?, ?)"
+            )
             params = (
                 usuario.username,
                 usuario.password_hash,
                 usuario.nombre,
                 usuario.email,
                 usuario.rol,
-                usuario.activo
+                usuario.activo,
             )
-            
+
             usuario_id = db.execute_query(query, params)
-            logger.info(f"Usuario creado: {usuario.username} por {cls._current_user.username}")
+            logger.info("Usuario creado: %s por %s", usuario.username, cls._current_user.username)
             return usuario_id
-            
         except (AuthenticationError, ValidationError):
             raise
         except Exception as e:
-            logger.error(f"Error creando usuario: {e}")
-            raise DatabaseError("Error al crear usuario")
-    
+            logger.exception("Error creando usuario")
+            raise DatabaseError("Error al crear usuario") from e
+
     @classmethod
-    def obtener_usuarios(cls):
-        """Obtener todos los usuarios (solo admin)"""
+    def obtener_usuarios(cls) -> List[Usuario]:
+        if not cls._current_user or getattr(cls._current_user, "rol", None) != "admin":
+            raise AuthenticationError("No tiene permisos para ver usuarios")
+
         try:
-            if not cls._current_user or cls._current_user.rol != 'admin':
-                raise AuthenticationError("No tiene permisos para ver usuarios")
-            
             query = "SELECT * FROM usuarios ORDER BY username"
             results = db.execute_query(query)
-            
-            usuarios = []
+
+            usuarios: List[Usuario] = []
             for row in results:
                 usuario_data = dict(row)
-                usuario = Usuario(
-                    id=usuario_data['id'],
-                    username=usuario_data['username'],
-                    nombre=usuario_data['nombre'],
-                    email=usuario_data['email'],
-                    rol=usuario_data['rol'],
-                    activo=usuario_data['activo'],
-                    created_at=datetime.fromisoformat(usuario_data['created_at']) if usuario_data['created_at'] else None
-                )
-                usuarios.append(usuario)
-            
+                usuarios.append(cls._row_to_usuario(usuario_data))
+
             return usuarios
-            
         except AuthenticationError:
             raise
         except Exception as e:
-            logger.error(f"Error obteniendo usuarios: {e}")
-            raise DatabaseError("Error al obtener usuarios")
+            logger.exception("Error obteniendo usuarios")
+            raise DatabaseError("Error al obtener usuarios") from e

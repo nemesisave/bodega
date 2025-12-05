@@ -135,3 +135,23 @@ class ProductoService:
         except Exception as e:
             logger.error(f"Error actualizando producto {producto_id}: {e}")
             raise DatabaseError("Error al actualizar producto")
+
+    @staticmethod
+    def obtener_resumen_por_categoria(limit: int = 6):
+        """Entregar resumen agregado por categoría para el dashboard."""
+        try:
+            query = """
+                SELECT categoria,
+                       COUNT(*) AS cantidad,
+                       SUM(stock_actual) AS stock_total
+                FROM productos
+                WHERE activo = 1
+                GROUP BY categoria
+                ORDER BY cantidad DESC
+                LIMIT ?
+            """
+            results = db.execute_query(query, (limit,))
+            return [dict(row) for row in results]
+        except Exception as e:
+            logger.error(f"Error obteniendo resumen de productos por categoría: {e}")
+            raise DatabaseError("Error al obtener resumen por categoría")

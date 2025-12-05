@@ -60,40 +60,31 @@ class SeedData:
     
     @staticmethod
     def _cargar_usuarios():
-        """Cargar usuarios iniciales"""
-        usuarios = [
-            {
-                'username': 'admin',
-                'password': 'admin123',
-                'nombre': 'Administrador',
-                'email': 'admin@bodegadonarosa.cl',
-                'rol': 'admin'
-            },
-            {
-                'username': 'trabajador',
-                'password': 'trabajador123',
-                'nombre': 'Trabajador Principal',
-                'email': 'ventas@bodegadonarosa.cl',
-                'rol': 'trabajador'
-            }
-        ]
+        """Cargar usuario administrador inicial"""
+        # Solo crear el usuario administrador (Rosa Ramírez)
+        usuario_data = {
+            'username': 'rosaramires90@gmail.com',
+            'password': 'admin123',
+            'nombre': 'Rosa Ramírez',
+            'email': 'rosaramires90@gmail.com',
+            'rol': 'admin'
+        }
         
-        for usuario_data in usuarios:
-            password_hash = security.hash_password(usuario_data['password'])
-            query = """
-                INSERT INTO usuarios (username, password_hash, nombre, email, rol)
-                VALUES (?, ?, ?, ?, ?)
-            """
-            params = (
-                usuario_data['username'],
-                password_hash,
-                usuario_data['nombre'],
-                usuario_data['email'],
-                usuario_data['rol']
-            )
-            db.execute_query(query, params)
+        password_hash = security.hash_password(usuario_data['password'])
+        query = """
+            INSERT INTO usuarios (username, password_hash, nombre, email, rol)
+            VALUES (?, ?, ?, ?, ?)
+        """
+        params = (
+            usuario_data['username'],
+            password_hash,
+            usuario_data['nombre'],
+            usuario_data['email'],
+            usuario_data['rol']
+        )
+        db.execute_query(query, params)
         
-        logger.info("Usuarios iniciales cargados")
+        logger.info("Usuario administrador inicial cargado")
     
     @staticmethod
     def _cargar_proveedores():
@@ -144,59 +135,8 @@ class SeedData:
     
     @staticmethod
     def _cargar_trabajadores():
-        """Cargar trabajadores iniciales"""
-        trabajadores = [
-            {
-                'rut': '11222333-4',
-                'nombre': 'María',
-                'apellido': 'González',
-                'cargo': 'Dueña',
-                'telefono': '+56 9 8765 4321',
-                'email': 'maria.gonzalez@bodegadonarosa.cl',
-                'salario': 850000,
-                'fecha_contratacion': date(2020, 1, 15)
-            },
-            {
-                'rut': '22333444-5',
-                'nombre': 'Pedro',
-                'apellido': 'Martínez',
-                'cargo': 'Vendedor',
-                'telefono': '+56 9 7654 3210',
-                'email': 'pedro.martinez@bodegadonarosa.cl',
-                'salario': 450000,
-                'fecha_contratacion': date(2021, 3, 1)
-            },
-            {
-                'rut': '33444555-6',
-                'nombre': 'Ana',
-                'apellido': 'Silva',
-                'cargo': 'Cajera',
-                'telefono': '+56 9 6543 2109',
-                'email': 'ana.silva@bodegadonarosa.cl',
-                'salario': 420000,
-                'fecha_contratacion': date(2021, 6, 15)
-            }
-        ]
-        
-        for trabajador_data in trabajadores:
-            query = """
-                INSERT INTO trabajadores 
-                (rut, nombre, apellido, cargo, telefono, email, salario, fecha_contratacion)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """
-            params = (
-                trabajador_data['rut'],
-                trabajador_data['nombre'],
-                trabajador_data['apellido'],
-                trabajador_data['cargo'],
-                trabajador_data['telefono'],
-                trabajador_data['email'],
-                trabajador_data['salario'],
-                trabajador_data['fecha_contratacion']
-            )
-            db.execute_query(query, params)
-        
-        logger.info("Trabajadores iniciales cargados")
+        """No crear trabajadores iniciales: serán ingresados por el administrador."""
+        logger.info("Sin trabajadores iniciales: el administrador los registrará manualmente")
     
     @staticmethod
     def _cargar_productos():

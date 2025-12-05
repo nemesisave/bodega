@@ -1,7 +1,7 @@
 from config.database import db
 from core.exceptions import DatabaseError, ValidationError
 from core.logger import logger
-from core.security import security
+import re
 
 class EmpresaService:
     """Servicio para gestión de empresa"""
@@ -23,10 +23,10 @@ class EmpresaService:
         try:
             # Validaciones
             if not nombre or not rut:
-                raise ValidationError("Nombre y RUT son obligatorios")
-            
-            if not security.validate_rut(rut):
-                raise ValidationError("RUT inválido")
+                raise ValidationError("Nombre y RUC son obligatorios")
+
+            if not EmpresaService._validar_ruc(rut):
+                raise ValidationError("El RUC debe tener 11 dígitos numéricos")
             
             # Verificar si ya existe una empresa
             empresa_existente = EmpresaService.obtener_empresa()
@@ -53,6 +53,10 @@ class EmpresaService:
     def actualizar_empresa(empresa_id: int, **kwargs):
         """Actualizar datos de la empresa"""
         try:
+            ruc = kwargs.get('rut')
+            if ruc and not EmpresaService._validar_ruc(ruc):
+                raise ValidationError("El RUC debe tener 11 dígitos numéricos")
+
             campos = []
             valores = []
             
@@ -74,3 +78,11 @@ class EmpresaService:
         except Exception as e:
             logger.error(f"Error actualizando empresa: {e}")
             raise DatabaseError("Error al actualizar empresa")
+
+    @staticmethod
+    def _validar_ruc(ruc: str) -> bool:
+        """Validar RUC peruano (11 dígitos)."""
+        if not ruc:
+            return False
+        digitos = re.sub(r"\D", "", ruc)
+        return len(digitos) == 11

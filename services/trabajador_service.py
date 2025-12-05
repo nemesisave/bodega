@@ -38,12 +38,14 @@ class TrabajadorService:
     def crear_trabajador(trabajador: Trabajador):
         """Crear nuevo trabajador"""
         try:
-            # Validaciones
+            # Validaciones básicas
             if not trabajador.rut or not trabajador.nombre or not trabajador.apellido:
-                raise ValidationError("RUT, nombre y apellido son obligatorios")
-            
-            if not security.validate_rut(trabajador.rut):
-                raise ValidationError("RUT inválido")
+                raise ValidationError("Documento, nombre y apellido son obligatorios")
+
+            documento = trabajador.rut.strip().upper()
+            es_identificador_generado = documento.startswith('TRAB-') or documento.startswith('DNI-')
+            if not es_identificador_generado and not security.validate_rut(trabajador.rut):
+                raise ValidationError("Documento de identificación inválido")
             
             if trabajador.email and not utils.validate_email(trabajador.email):
                 raise ValidationError("Email inválido")

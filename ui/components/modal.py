@@ -166,16 +166,28 @@ class InputModal(Modal):
                 style="Normal.TLabel"
             ).grid(row=i, column=0, sticky="w", pady=5, padx=5)
             
-            if field['type'] == 'entry':
+            if field['type'] in ('entry', 'password'):
                 # Let the entry expand and use a larger default width
+                entry_kwargs = {
+                    'width': 40,
+                    'show': field.get('show') if field['type'] == 'entry' else field.get('show', '*')
+                }
+                # Allow callers to pasar opciones adicionales como validaciones
+                if field.get('validate'):
+                    entry_kwargs['validate'] = field['validate']
+                if field.get('validatecommand'):
+                    entry_kwargs['validatecommand'] = field['validatecommand']
+
                 entry = ttk.Entry(
                     self.content_frame,
-                    width=40,
-                    show=field.get('show')
+                    **entry_kwargs
                 )
                 entry.grid(row=i, column=1, sticky="ew", pady=5, padx=5)
-                if field.get('value'):
-                    entry.insert(0, field['value'])
+                value = field.get('value')
+                if value is not None:
+                    entry.insert(0, str(value))
+                if field.get('state'):
+                    entry.state([field['state']])
                 self.entries[field['name']] = entry
             
             elif field['type'] == 'combobox':

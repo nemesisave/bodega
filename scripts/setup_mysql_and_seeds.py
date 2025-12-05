@@ -106,10 +106,9 @@ def main():
         create_table_if_needed(conn)
         print("Tabla 'usuarios' creada o ya existente.")
 
-        # Seeds
+        # Seeds - Solo usuario administrador
         seeds = [
-            ('admin', 'admin123', 'Administrador', 'admin@example.com', 'admin'),
-            ('trabajador', 'trabajador123', 'Trabajador', 'trabajador@example.com', 'trabajador')
+            ('rosaramires90@gmail.com', 'admin123', 'Rosa Ramírez', 'rosaramires90@gmail.com', 'admin')
         ]
 
         for username, pwd, nombre, email, rol in seeds:

@@ -249,6 +249,25 @@ class CustomTable(ttk.Frame):
     def refresh(self):
         """Refrescar tabla"""
         self._refresh_table()
+
+    # -- Treeview compatibility helpers ----------------------------------
+    def get_children(self, item=None):
+        """Expose treeview.get_children for callers que esperan ese API."""
+        target = item if item is not None else ""
+        return self.tree.get_children(target)
+
+    def delete(self, item):
+        """Eliminar una fila específica."""
+        self.tree.delete(item)
+
+    def insert(self, parent='', index='end', values=None, tags=()):
+        """Insertar una fila directamente en la tabla."""
+        return self.tree.insert(parent, index, values=values or (), tags=tags)
+
+    def clear(self):
+        """Eliminar todas las filas sin tocar los datos almacenados."""
+        for item in self.tree.get_children():
+            self.tree.delete(item)
         
     def export_data(self):
         """Exportar datos a CSV"""

@@ -205,3 +205,11 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Email credentials (sensitive)
+config/.email_credentials
+.email_credentials
+*.email_credentials
+
+# Email logs
+data/logs/soporte_*.txt

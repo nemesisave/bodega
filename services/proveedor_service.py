@@ -42,8 +42,8 @@ class ProveedorService:
             if not proveedor.nombre or not proveedor.rut:
                 raise ValidationError("Nombre y RUT son obligatorios")
             
-            if not security.validate_rut(proveedor.rut):
-                raise ValidationError("RUT inválido")
+            if not (security.validate_ruc(proveedor.rut) or security.validate_rut(proveedor.rut)):
+                raise ValidationError("RUC inválido")
             
             if proveedor.email and not utils.validate_email(proveedor.email):
                 raise ValidationError("Email inválido")

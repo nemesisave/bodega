@@ -1,23 +1,111 @@
-colorama==0.4.6
-contourpy==1.3.3
+# ========================================================================
+# Doña Rosa - Sistema Integral de Gestión Comercial
+# ========================================================================
+# Dependencias de Python para el sistema
+# Versión de Python requerida: 3.8+
+# ========================================================================
+
+# Interfaz gráfica y visualización
+# ---------------------------------
+Pillow==10.4.0              # Procesamiento de imágenes para la UI
+matplotlib==3.9.3           # Gráficos y reportes visuales
+
+# Base de datos
+# -------------
+PyMySQL==1.1.1              # Driver MySQL para Python (con soporte para MySQL 8.0+)
+cryptography==43.0.1        # Requerido por PyMySQL para conexiones seguras
+
+# Utilidades
+# ----------
+colorama==0.4.6             # Colores en terminal (para logs)
+python-dateutil==2.9.0      # Manejo avanzado de fechas
+
+# Seguridad y autenticación
+# --------------------------
+bcrypt==4.2.0               # Hashing seguro de contraseñas
+
+# Variables de entorno
+# --------------------
+python-dotenv==1.0.1        # Carga de configuración desde archivos .env
+
+# Testing (desarrollo)
+# --------------------
+pytest==8.3.4               # Framework de testing
+pytest-cov==6.0.0           # Cobertura de tests
+
+# Dependencias de matplotlib
+# ---------------------------
+numpy==2.2.2
+contourpy==1.3.1
 cycler==0.12.1
-fonttools==4.60.1
-iniconfig==2.3.0
-kiwisolver==1.4.9
-matplotlib==3.10.7
-numpy==2.3.4
-packaging==25.0
-Pillow==12.0.0
-pluggy==1.6.0
-Pygments==2.19.2
-pyparsing==3.2.5
-pytest==9.0.1
-python-dateutil==2.9.0.post0
+fonttools==4.55.3
+kiwisolver==1.4.8
+packaging==24.2
+pyparsing==3.2.1
 six==1.17.0
 
-# Notas:
-# - Este archivo está generado automáticamente con los paquetes detectados en el entorno.
-# - Ajusta versiones según sea necesario para despliegue o entorno virtual.
+# Dependencias de testing
+# ------------------------
+iniconfig==2.0.0
+pluggy==1.5.0
 
-# Driver opcional para MySQL
-PyMySQL==1.0.3
+# Highlight de código (logs)
+# ---------------------------
+Pygments==2.19.1
+
+# ========================================================================
+# INSTRUCCIONES DE INSTALACIÓN
+# ========================================================================
+#
+# 1. Crear entorno virtual (recomendado):
+#    python -m venv venv
+#    
+#    Windows:
+#    venv\Scripts\activate
+#    
+#    Linux/Mac:
+#    source venv/bin/activate
+#
+# 2. Instalar dependencias:
+#    pip install -r requirements.txt
+#
+# 3. Verificar instalación:
+#    pip list
+#
+# 4. Para actualizar una dependencia específica:
+#    pip install --upgrade nombre_paquete
+#
+# 5. Para generar requirements actualizados:
+#    pip freeze > requirements.txt
+#
+# ========================================================================
+# NOTAS IMPORTANTES
+# ========================================================================
+#
+# - PyMySQL: Driver puro de Python para MySQL, no requiere binarios
+# - Pillow: Requiere compiladores en algunos sistemas Linux
+# - matplotlib: Puede requerir dependencias del sistema (libpng, etc.)
+#
+# Instalación de dependencias del sistema:
+#
+# Ubuntu/Debian:
+#   sudo apt-get install python3-tk python3-dev
+#
+# CentOS/RHEL:
+#   sudo yum install python3-tkinter python3-devel
+#
+# ========================================================================
+# COMPATIBILIDAD
+# ========================================================================
+#
+# Python: 3.8, 3.9, 3.10, 3.11, 3.12
+# MySQL: 5.7+, 8.0+ (recomendado)
+# SQLite: 3.31+
+#
+# Sistemas operativos:
+# - Windows 10/11
+# - macOS 10.15+
+# - Linux (Ubuntu 20.04+, Debian 10+, CentOS 8+)
+#
+# ========================================================================
+

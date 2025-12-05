@@ -125,14 +125,13 @@ class TrabajadoresView(BaseView):
         """Crear tabla de trabajadores"""
         columns = [
             {'id': 'id', 'text': 'ID', 'width': 60},
-            {'id': 'rut', 'text': 'RUT', 'width': 120},
-            {'id': 'nombre_completo', 'text': 'Nombre Completo', 'width': 200},
-            {'id': 'cargo', 'text': 'Cargo', 'width': 150},
-            {'id': 'telefono', 'text': 'Teléfono', 'width': 120},
-            {'id': 'email', 'text': 'Email', 'width': 200},
-            {'id': 'salario', 'text': 'Salario', 'width': 100, 'formatter': utils.format_currency},
-            {'id': 'fecha_contratacion', 'text': 'Fecha Contratación', 'width': 120},
-            {'id': 'activo', 'text': 'Estado', 'width': 80}
+            {'id': 'nombre_completo', 'text': 'Nombre Completo', 'width': 220},
+            {'id': 'cargo', 'text': 'Cargo', 'width': 160},
+            {'id': 'telefono', 'text': 'Teléfono', 'width': 140},
+            {'id': 'email', 'text': 'Email', 'width': 220},
+            {'id': 'salario', 'text': 'Salario', 'width': 120, 'formatter': utils.format_currency},
+            {'id': 'fecha_contratacion', 'text': 'Fecha Contratación', 'width': 140},
+            {'id': 'activo', 'text': 'Estado', 'width': 100}
         ]
         
         self.table = CustomTable(
@@ -162,7 +161,6 @@ class TrabajadoresView(BaseView):
             for trabajador in self.trabajadores:
                 table_data.append({
                     'id': trabajador.id,
-                    'rut': utils.format_rut(trabajador.rut),
                     'nombre_completo': f"{trabajador.nombre} {trabajador.apellido}",
                     'cargo': trabajador.cargo,
                     'telefono': trabajador.telefono,
@@ -179,14 +177,28 @@ class TrabajadoresView(BaseView):
             logger.error(f"Error cargando trabajadores: {e}")
             self.show_message("Error", "No se pudieron cargar los trabajadores", "error")
     
+    def _estimate_next_trabajador_id(self) -> str:
+        """Intentar mostrar el próximo ID autogenerado para referencia."""
+        try:
+            pool = getattr(self, 'trabajadores', None) or TrabajadorService.obtener_todos(activos_only=False)
+            ids = [t.id for t in pool if getattr(t, 'id', None) is not None]
+            if ids:
+                return str(max(ids) + 1)
+            return "1"
+        except Exception:
+            return "Se generará automáticamente"
+
     def _nuevo_trabajador(self):
         """Abrir modal para nuevo trabajador"""
+        next_id = self._estimate_next_trabajador_id()
         fields = [
             {
-                'name': 'rut',
-                'label': 'RUT *',
+                'name': 'auto_id',
+                'label': 'ID',
                 'type': 'entry',
-                'required': True
+                'state': 'readonly',
+                'value': next_id,
+                'required': False
             },
             {
                 'name': 'nombre',
@@ -203,30 +215,22 @@ class TrabajadoresView(BaseView):
             {
                 'name': 'cargo',
                 'label': 'Cargo *',
-                'type': 'entry',
-                'required': True
+                'type': 'combobox',
+                'values': ['Cajero', 'Vendedor'],
+                'required': True,
+                'value': 'Cajero'
             },
             {
                 'name': 'telefono',
                 'label': 'Teléfono',
+                'validate': 'key',
+                'validatecommand': (self.register(self._validate_phone_input), '%P'),
                 'type': 'entry',
                 'required': False
             },
             {
                 'name': 'email',
                 'label': 'Email',
-                'type': 'entry',
-                'required': False
-            },
-            {
-                'name': 'salario',
-                'label': 'Salario',
-                'type': 'entry',
-                'required': False
-            },
-            {
-                'name': 'fecha_contratacion',
-                'label': 'Fecha Contratación (DD/MM/AAAA)',
                 'type': 'entry',
                 'required': False
             }
@@ -243,33 +247,26 @@ class TrabajadoresView(BaseView):
         try:
             from models.trabajador import Trabajador
             
-            # Parsear fecha
-            fecha_contratacion = None
-            if datos['fecha_contratacion']:
-                try:
-                    fecha_contratacion = utils.parse_date(datos['fecha_contratacion'])
-                except ValueError:
-                    self.show_message("Error", "Formato de fecha inválido. Use DD/MM/AAAA", "error")
+            fecha_contratacion = datetime.now().date()
+
+            telefono = datos.get('telefono', '').strip()
+            if telefono:
+                if not telefono.isdigit() or len(telefono) != 9:
+                    self.show_message("Error", "El teléfono debe contener exactamente 9 dígitos.", "error")
                     return
-            
-            # Parsear salario
-            salario = 0.0
-            if datos['salario']:
-                try:
-                    salario = float(datos['salario'].replace('$', '').replace('.', ''))
-                except ValueError:
-                    self.show_message("Error", "Formato de salario inválido", "error")
-                    return
-            
+
+            cargo_seleccionado = datos.get('cargo') or 'Cajero'
+
             # Crear objeto trabajador
+            rut_generado = datos.get('rut') or self._generate_auto_rut()
             trabajador = Trabajador(
-                rut=datos['rut'],
+                rut=rut_generado,
                 nombre=datos['nombre'],
                 apellido=datos['apellido'],
-                cargo=datos['cargo'],
-                telefono=datos.get('telefono', ''),
+                cargo=cargo_seleccionado,
+                telefono=telefono,
                 email=datos.get('email', ''),
-                salario=salario,
+                salario=0.0,
                 fecha_contratacion=fecha_contratacion,
                 activo=True
             )
@@ -306,30 +303,49 @@ class TrabajadoresView(BaseView):
         except Exception as e:
             logger.error(f"Error creando trabajador: {e}")
             self.show_message("Error", "No se pudo crear el trabajador", "error")
+
+    def _generate_auto_rut(self):
+        """Generar identificador interno cuando no se solicita RUT."""
+        return f"TRAB-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+
+    def _validate_phone_input(self, proposed):
+        """Permitir solo números y longitud razonable en el campo teléfono."""
+        if not proposed:
+            return True
+        return proposed.isdigit() and len(proposed) <= 9
+
+    def _get_selected_trabajador(self, accion: str):
+        """Obtener trabajador seleccionado asegurando IDs consistentes."""
+        selected = self.table.get_selected_item()
+        if not selected:
+            self.show_message("Advertencia", f"Seleccione un trabajador para {accion}", "warning")
+            return None, None
+
+        trabajador_id = selected.get('id')
+        try:
+            trabajador_id = int(trabajador_id)
+        except (TypeError, ValueError):
+            pass
+
+        trabajador = None
+        for item in getattr(self, 'trabajadores', []):
+            if str(item.id) == str(trabajador_id):
+                trabajador = item
+                break
+
+        if not trabajador:
+            self.show_message("Error", "Trabajador no encontrado", "error")
+            return None, None
+
+        return trabajador, selected
     
     def _editar_trabajador(self):
         """Editar trabajador seleccionado"""
-        selected = self.table.get_selected_item()
-        if not selected:
-            self.show_message("Advertencia", "Seleccione un trabajador para editar", "warning")
-            return
-        
-        # Buscar trabajador completo
-        trabajador_id = selected['id']
-        trabajador = next((t for t in self.trabajadores if t.id == trabajador_id), None)
-        
+        trabajador, _ = self._get_selected_trabajador("editar")
         if not trabajador:
-            self.show_message("Error", "Trabajador no encontrado", "error")
             return
         
         fields = [
-            {
-                'name': 'rut',
-                'label': 'RUT *',
-                'type': 'entry',
-                'required': True,
-                'value': trabajador.rut
-            },
             {
                 'name': 'nombre',
                 'label': 'Nombre *',
@@ -408,7 +424,7 @@ class TrabajadoresView(BaseView):
                     return
             
             # Agregar otros campos
-            for field in ['rut', 'nombre', 'apellido', 'cargo', 'telefono', 'email']:
+            for field in ['nombre', 'apellido', 'cargo', 'telefono', 'email']:
                 if field in datos:
                     update_data[field] = datos[field]
             
@@ -424,17 +440,8 @@ class TrabajadoresView(BaseView):
     
     def _ver_detalles(self):
         """Ver detalles del trabajador seleccionado"""
-        selected = self.table.get_selected_item()
-        if not selected:
-            self.show_message("Advertencia", "Seleccione un trabajador para ver detalles", "warning")
-            return
-        
-        # Buscar trabajador completo
-        trabajador_id = selected['id']
-        trabajador = next((t for t in self.trabajadores if t.id == trabajador_id), None)
-        
+        trabajador, _ = self._get_selected_trabajador("ver detalles")
         if not trabajador:
-            self.show_message("Error", "Trabajador no encontrado", "error")
             return
         
         # Mostrar detalles en un mensaje
@@ -442,7 +449,6 @@ class TrabajadoresView(BaseView):
         📋 Detalles del Trabajador
         
         🆔 ID: {trabajador.id}
-        🏷️ RUT: {utils.format_rut(trabajador.rut)}
         👤 Nombre: {trabajador.nombre} {trabajador.apellido}
         💼 Cargo: {trabajador.cargo}
         📞 Teléfono: {trabajador.telefono or 'No especificado'}
@@ -491,28 +497,18 @@ class TrabajadoresView(BaseView):
 
     def _crear_cuenta_seleccionada(self):
         """Crear cuenta para el trabajador seleccionado en la tabla"""
-        selected = self.table.get_selected_item()
-        if not selected:
-            self.show_message("Advertencia", "Seleccione un trabajador para crear cuenta", "warning")
-            return
-
-        trabajador_id = selected['id']
-        trabajador = next((t for t in self.trabajadores if t.id == trabajador_id), None)
+        trabajador, _ = self._get_selected_trabajador("crear cuenta")
         if not trabajador:
-            self.show_message("Error", "Trabajador no encontrado", "error")
             return
 
         self._crear_cuenta_para_trabajador(trabajador)
     
     def _desactivar_trabajador(self):
         """Desactivar trabajador seleccionado"""
-        selected = self.table.get_selected_item()
-        if not selected:
-            self.show_message("Advertencia", "Seleccione un trabajador para desactivar", "warning")
+        trabajador, selected = self._get_selected_trabajador("desactivar")
+        if not trabajador:
             return
-        
-        trabajador_id = selected['id']
-        nombre = selected['nombre_completo']
+        nombre = selected['nombre_completo'] if selected else trabajador.nombre
         
         if not self.show_message(
             "Confirmar Desactivación",
@@ -546,7 +542,6 @@ class TrabajadoresView(BaseView):
             for trabajador in resultados:
                 table_data.append({
                     'id': trabajador.id,
-                    'rut': utils.format_rut(trabajador.rut),
                     'nombre_completo': f"{trabajador.nombre} {trabajador.apellido}",
                     'cargo': trabajador.cargo,
                     'telefono': trabajador.telefono,

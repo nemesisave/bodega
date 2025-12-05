@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 from core.auth import AuthService
+from core.permissions import PermissionManager, Permission
 from core.logger import logger
 from app.app_context import app_context
 from app.router import router
@@ -80,13 +81,6 @@ class MenuBar(ttk.Frame):
         menu_items = self._get_menu_items()
 
         for item in menu_items:
-            # Solo mostrar items permitidos para el rol del usuario
-            if item.get('admin_only') and not (user and user.rol == 'admin'):
-                continue
-
-            if item.get('requires_auth') and not AuthService.is_authenticated():
-                continue
-
             if item['type'] == 'separator':
                 separator = ttk.Separator(nav_frame, orient="horizontal")
                 separator.pack(fill="x", pady=5)
@@ -131,10 +125,6 @@ class MenuBar(ttk.Frame):
 
                     # Render children
                     for child in item['children']:
-                        if child.get('admin_only') and not (user and user.rol == 'admin'):
-                            continue
-                        if child.get('requires_auth') and not AuthService.is_authenticated():
-                            continue
                         cbtn = ttk.Button(child_frame, text='  ' + child.get('text', ''), command=lambda r=child['route']: self._safe_navigate(r), style='Menu.TButton', takefocus=True)
                         cbtn.pack(fill='x', pady=1, padx=(4,0))
                         cbtn.bind('<Return>', lambda e, b=cbtn: b.invoke())
@@ -170,34 +160,54 @@ class MenuBar(ttk.Frame):
     def _get_menu_items(self):
         """Obtener items del menú según permisos"""
         user = AuthService.get_current_user()
-        is_admin = user and user.rol == 'admin'
+        is_admin = PermissionManager.is_admin(user)
+        is_supervisor = PermissionManager.is_supervisor(user)
         
         items = [
             # Módulo Inicio
             {'type': 'section', 'text': 'INICIO', 'route': ''},
             {'type': 'button', 'text': '📊 Dashboard', 'route': 'dashboard', 'requires_auth': True},
             
-            # Módulo Acerca De
+            # Módulo Acerca De - Solo Admin
             {'type': 'separator'},
-            {'type': 'section', 'text': 'EMPRESA', 'route': ''},
-            {'type': 'button', 'text': '🏢 Información', 'route': 'empresa', 'requires_auth': True, 'admin_only': True},
-            {'type': 'button', 'text': '👥 Trabajadores', 'route': 'trabajadores', 'requires_auth': True, 'admin_only': True},
-            {'type': 'button', 'text': '🚚 Proveedores', 'route': 'proveedores', 'requires_auth': True, 'admin_only': True},
+            {'type': 'section', 'text': 'EMPRESA', 'route': '', 'requires_permission': Permission.EMPRESA_VER},
+            {'type': 'button', 'text': '🏢 Información', 'route': 'empresa', 'requires_auth': True, 'requires_permission': Permission.EMPRESA_VER},
+            {'type': 'button', 'text': '👥 Trabajadores', 'route': 'trabajadores', 'requires_auth': True, 'requires_permission': Permission.TRABAJADORES_VER},
+            {'type': 'button', 'text': '🚚 Proveedores', 'route': 'proveedores', 'requires_auth': True, 'requires_permission': Permission.PROVEEDORES_VER},
+            
+            # Gestión de Usuarios - Solo Admin
+            {'type': 'button', 'text': '👤 Usuarios', 'route': 'usuarios', 'requires_auth': True, 'requires_permission': Permission.USUARIOS_VER},
             
             # Módulo Procesos
             {'type': 'separator'},
             {'type': 'section', 'text': 'PROCESOS', 'route': ''},
-            {'type': 'button', 'text': '💰 Ventas', 'route': 'ventas', 'requires_auth': True},
-            {'type': 'button', 'text': '🛒 Compras', 'route': 'compras', 'requires_auth': True, 'admin_only': True},
-            {'type': 'button', 'text': '📈 Resumen', 'route': 'resumen', 'requires_auth': True},
+            {'type': 'button', 'text': '💰 Ventas', 'route': 'ventas', 'requires_auth': True, 'requires_permission': Permission.VENTAS_VER},
+            {'type': 'button', 'text': '🛒 Compras', 'route': 'compras', 'requires_auth': True, 'requires_permission': Permission.COMPRAS_VER},
+            {'type': 'button', 'text': '📈 Resumen', 'route': 'resumen', 'requires_auth': True, 'requires_permission': Permission.REPORTES_VER},
             
             # Módulo Inventario
             {'type': 'separator'},
             {'type': 'section', 'text': 'INVENTARIO', 'route': ''},
-            {'type': 'button', 'text': '📦 Stock', 'route': 'stock', 'requires_auth': True},
-            {'type': 'button', 'text': '⚠️ Alertas', 'route': 'alertas', 'requires_auth': True},
+            {'type': 'button', 'text': '📦 Stock', 'route': 'stock', 'requires_auth': True, 'requires_permission': Permission.INVENTARIO_VER},
+            {'type': 'button', 'text': '⚠️ Alertas', 'route': 'alertas', 'requires_auth': True, 'requires_permission': Permission.INVENTARIO_VER},
         ]
         
+        # Filtrar items según permisos
+        filtered_items = []
+        for item in items:
+            # Verificar autenticación
+            if item.get('requires_auth') and not AuthService.is_authenticated():
+                continue
+            
+            # Verificar permisos
+            if 'requires_permission' in item:
+                permission = item['requires_permission']
+                if not PermissionManager.has_permission(permission, user):
+                    continue
+            
+            filtered_items.append(item)
+        
+        return filtered_items
         # Devolver todos los items (incluyendo 'section') para que
         # la interfaz pueda renderizar títulos y submenús.
         return items

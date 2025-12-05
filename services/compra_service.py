@@ -1,4 +1,5 @@
 from config.database import db
+from config.environment import env
 from models.compra import Compra, DetalleCompra
 from core.exceptions import DatabaseError, ValidationError
 from core.logger import logger
@@ -13,28 +14,47 @@ class CompraService:
     def obtener_todas():
         """Obtener todas las compras"""
         try:
-            query = """
+            # En SQLite la columna es 'fecha'; en MySQL usamos 'fecha_compra'
+            fecha_col = 'fecha_compra' if env.database_type == 'mysql' else 'fecha'
+            query = f"""
                 SELECT c.*, p.nombre as proveedor_nombre, u.nombre as usuario_nombre 
                 FROM compras c 
                 LEFT JOIN proveedores p ON c.proveedor_id = p.id 
                 LEFT JOIN usuarios u ON c.usuario_id = u.id 
-                ORDER BY c.fecha DESC
+                ORDER BY c.{fecha_col} DESC
             """
             results = db.execute_query(query)
             compras = []
             
             for row in results:
                 compra_data = dict(row)
+                # Compatibilidad SQLite/MySQL para campos de fecha
+                raw_fecha = compra_data.get('fecha_compra') or compra_data.get('fecha')
+                if isinstance(raw_fecha, datetime):
+                    fecha = raw_fecha
+                elif isinstance(raw_fecha, str) and raw_fecha:
+                    fecha = datetime.fromisoformat(raw_fecha)
+                else:
+                    fecha = None
+
+                raw_created = compra_data.get('created_at')
+                if isinstance(raw_created, datetime):
+                    created_at = raw_created
+                elif isinstance(raw_created, str) and raw_created:
+                    created_at = datetime.fromisoformat(raw_created)
+                else:
+                    created_at = None
+
                 compra = Compra(
                     id=compra_data['id'],
                     numero_factura=compra_data['numero_factura'],
-                    fecha=datetime.fromisoformat(compra_data['fecha']) if compra_data['fecha'] else None,
+                    fecha=fecha,
                     proveedor_id=compra_data['proveedor_id'],
                     subtotal=compra_data['subtotal'],
                     iva=compra_data['iva'],
                     total=compra_data['total'],
                     usuario_id=compra_data['usuario_id'],
-                    created_at=datetime.fromisoformat(compra_data['created_at']) if compra_data['created_at'] else None
+                    created_at=created_at
                 )
                 
                 # Obtener detalles
@@ -77,16 +97,33 @@ class CompraService:
                 return None
             
             compra_data = dict(result[0])
+
+            raw_fecha = compra_data.get('fecha_compra') or compra_data.get('fecha')
+            if isinstance(raw_fecha, datetime):
+                fecha = raw_fecha
+            elif isinstance(raw_fecha, str) and raw_fecha:
+                fecha = datetime.fromisoformat(raw_fecha)
+            else:
+                fecha = None
+
+            raw_created = compra_data.get('created_at')
+            if isinstance(raw_created, datetime):
+                created_at = raw_created
+            elif isinstance(raw_created, str) and raw_created:
+                created_at = datetime.fromisoformat(raw_created)
+            else:
+                created_at = None
+
             compra = Compra(
                 id=compra_data['id'],
                 numero_factura=compra_data['numero_factura'],
-                fecha=datetime.fromisoformat(compra_data['fecha']) if compra_data['fecha'] else None,
+                fecha=fecha,
                 proveedor_id=compra_data['proveedor_id'],
                 subtotal=compra_data['subtotal'],
                 iva=compra_data['iva'],
                 total=compra_data['total'],
                 usuario_id=compra_data['usuario_id'],
-                created_at=datetime.fromisoformat(compra_data['created_at']) if compra_data['created_at'] else None
+                created_at=created_at
             )
             
             # Obtener detalles
@@ -118,6 +155,7 @@ class CompraService:
         try:
             conn = db.get_connection()
             cursor = conn.cursor()
+            adapt_query = db.adapt_query
             
             # Validaciones
             if not compra.detalles:
@@ -131,9 +169,11 @@ class CompraService:
             compra.calcular_totales()
             
             # Insertar compra
-            query_compra = """
+            # En MySQL usamos columna fecha_compra; en SQLite, fecha
+            fecha_col = 'fecha_compra' if env.database_type == 'mysql' else 'fecha'
+            query_compra = f"""
                 INSERT INTO compras 
-                (numero_factura, fecha, proveedor_id, subtotal, iva, total, usuario_id)
+                (numero_factura, {fecha_col}, proveedor_id, subtotal, iva, total, usuario_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             """
             params_compra = (
@@ -146,7 +186,7 @@ class CompraService:
                 compra.usuario_id
             )
             
-            cursor.execute(query_compra, params_compra)
+            cursor.execute(adapt_query(query_compra), params_compra)
             compra_id = cursor.lastrowid
             
             # Insertar detalles y actualizar stock
@@ -166,7 +206,7 @@ class CompraService:
                     detalle.precio_unitario,
                     detalle.total_linea
                 )
-                cursor.execute(query_detalle, params_detalle)
+                cursor.execute(adapt_query(query_detalle), params_detalle)
                 
                 # Actualizar stock y registrar movimiento
                 producto = ProductoService.obtener_por_id(detalle.producto_id)
@@ -206,34 +246,88 @@ class CompraService:
         """Generar número de factura único"""
         try:
             # Formato: F-YYYYMMDD-XXXX
-            fecha_actual = datetime.now().strftime("%Y%m%d")
-            query = "SELECT COUNT(*) as count FROM compras WHERE strftime('%Y%m%d', fecha) = ?"
-            result = db.execute_query(query, (fecha_actual,))
+            ahora = datetime.now()
+            fecha_actual = ahora.strftime("%Y%m%d")
+            fecha_col = 'fecha_compra' if env.database_type == 'mysql' else 'fecha'
+            query = f"SELECT COUNT(*) as count FROM compras WHERE DATE({fecha_col}) = ?"
+            fecha_param = ahora.strftime("%Y-%m-%d")
+            result = db.execute_query(query, (fecha_param,))
             count = result[0]['count'] + 1 if result else 1
             
             return f"F-{fecha_actual}-{count:04d}"
         except Exception as e:
             logger.error(f"Error generando número de factura: {e}")
             return f"F-{datetime.now().strftime('%Y%m%d')}-0001"
+
+    @staticmethod
+    def obtener_compras_por_fecha(fecha_inicio: datetime, fecha_fin: datetime):
+        """Obtener compras por rango de fechas"""
+        try:
+            fecha_col = 'fecha_compra' if env.database_type == 'mysql' else 'fecha'
+            query = f"""
+                SELECT * FROM compras
+                WHERE {fecha_col} BETWEEN ? AND ?
+                ORDER BY {fecha_col} DESC
+            """
+            results = db.execute_query(query, (fecha_inicio, fecha_fin))
+
+            compras = []
+            for row in results:
+                compra_data = dict(row)
+
+                raw_fecha = compra_data.get('fecha_compra') or compra_data.get('fecha')
+                if isinstance(raw_fecha, datetime):
+                    fecha = raw_fecha
+                elif isinstance(raw_fecha, str) and raw_fecha:
+                    fecha = datetime.fromisoformat(raw_fecha)
+                else:
+                    fecha = None
+
+                compra = Compra(
+                    id=compra_data['id'],
+                    numero_factura=compra_data['numero_factura'],
+                    fecha=fecha,
+                    proveedor_id=compra_data['proveedor_id'],
+                    subtotal=compra_data['subtotal'],
+                    iva=compra_data['iva'],
+                    total=compra_data['total'],
+                    usuario_id=compra_data['usuario_id']
+                )
+                compras.append(compra)
+
+            return compras
+        except Exception as e:
+            logger.error(f"Error obteniendo compras por fecha: {e}")
+            raise DatabaseError("Error al obtener compras por fecha")
     
     @staticmethod
     def obtener_compras_por_proveedor(proveedor_id: int):
         """Obtener compras por proveedor"""
         try:
-            query = """
+            fecha_col = 'fecha_compra' if env.database_type == 'mysql' else 'fecha'
+            query = f"""
                 SELECT * FROM compras 
                 WHERE proveedor_id = ? 
-                ORDER BY fecha DESC
+                ORDER BY {fecha_col} DESC
             """
             results = db.execute_query(query, (proveedor_id,))
             
             compras = []
             for row in results:
                 compra_data = dict(row)
+
+                raw_fecha = compra_data.get('fecha_compra') or compra_data.get('fecha')
+                if isinstance(raw_fecha, datetime):
+                    fecha = raw_fecha
+                elif isinstance(raw_fecha, str) and raw_fecha:
+                    fecha = datetime.fromisoformat(raw_fecha)
+                else:
+                    fecha = None
+
                 compra = Compra(
                     id=compra_data['id'],
                     numero_factura=compra_data['numero_factura'],
-                    fecha=datetime.fromisoformat(compra_data['fecha']) if compra_data['fecha'] else None,
+                    fecha=fecha,
                     proveedor_id=compra_data['proveedor_id'],
                     subtotal=compra_data['subtotal'],
                     iva=compra_data['iva'],

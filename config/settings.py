@@ -1,3 +1,5 @@
+from urllib.parse import quote_plus
+
 from .environment import env
 
 class Settings:
@@ -9,7 +11,15 @@ class Settings:
     COMPANY_NAME = "Bodega Doña Rosa"
     
     # Configuración de la base de datos
-    DATABASE_URL = f"sqlite:///{env.database_path}"
+    if env.database_type == "mysql":
+        _db_user = quote_plus(env.mysql_user or "")
+        _db_password = quote_plus(env.mysql_password or "")
+        auth_part = _db_user if not _db_password else f"{_db_user}:{_db_password}"
+        DATABASE_URL = (
+            f"mysql+pymysql://{auth_part}@{env.mysql_host}:{env.mysql_port}/{env.mysql_database}"
+        )
+    else:
+        DATABASE_URL = f"sqlite:///{env.database_path}"
     
     # Configuración de la UI
     WINDOW_SIZE = "1200x800"
@@ -20,7 +30,7 @@ class Settings:
     MAX_LOGIN_ATTEMPTS = 3
     
     # Configuración de negocio
-    IVA_PERCENT = 0.19  # 19% IVA
+    IVA_PERCENT = 0.18  # 18% IGV (Perú)
     STOCK_MINIMO = 10
     STOCK_MAXIMO = 100
 

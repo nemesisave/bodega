@@ -2,6 +2,7 @@ import os
 import sys
 
 import tkinter as tk
+from tkinter import messagebox
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
@@ -163,7 +164,7 @@ class DoñaRosaApp:
 
     def _show_critical_error(self, error):
         error_msg = f"Error crítico: {str(error)}\n\nLa aplicación no puede continuar."
-        tk.messagebox.showerror("Error Crítico", error_msg)
+        messagebox.showerror("Error Crítico", error_msg)
         sys.exit(1)
 
     def run(self):

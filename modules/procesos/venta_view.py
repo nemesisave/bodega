@@ -55,11 +55,11 @@ class VentaView(BaseView):
         self.cliente_entry.grid(row=0, column=1, sticky="ew", pady=5, padx=(5, 0))
         self.cliente_entry.insert(0, "Consumidor Final")
         
-        ttk.Label(form_frame, text="RUT Cliente:", style="Normal.TLabel").grid(
+        ttk.Label(form_frame, text="Documento cliente (opcional):", style="Normal.TLabel").grid(
             row=1, column=0, sticky="w", pady=5
         )
-        self.rut_entry = ttk.Entry(form_frame, width=30)
-        self.rut_entry.grid(row=1, column=1, sticky="ew", pady=5, padx=(5, 0))
+        self.documento_entry = ttk.Entry(form_frame, width=30)
+        self.documento_entry.grid(row=1, column=1, sticky="ew", pady=5, padx=(5, 0))
         
         # Separador
         separator = ttk.Separator(form_frame, orient="horizontal")
@@ -185,7 +185,7 @@ class VentaView(BaseView):
         self.subtotal_label = ttk.Label(totals_frame, text="$0", style="Subtitle.TLabel")
         self.subtotal_label.grid(row=0, column=1, sticky="e")
         
-        ttk.Label(totals_frame, text="IVA (19%):", style="Normal.TLabel").grid(
+        ttk.Label(totals_frame, text="IGV (18%):", style="Normal.TLabel").grid(
             row=1, column=0, sticky="w"
         )
         self.iva_label = ttk.Label(totals_frame, text="$0", style="Normal.TLabel")
@@ -388,7 +388,7 @@ class VentaView(BaseView):
         try:
             # Establecer datos del cliente
             self.venta_actual.cliente_nombre = self.cliente_entry.get().strip()
-            self.venta_actual.cliente_rut = self.rut_entry.get().strip()
+            self.venta_actual.cliente_rut = self.documento_entry.get().strip()
             self.venta_actual.fecha = datetime.now()
             
             # Guardar venta
@@ -416,7 +416,7 @@ class VentaView(BaseView):
         
         self.cliente_entry.delete(0, tk.END)
         self.cliente_entry.insert(0, "Consumidor Final")
-        self.rut_entry.delete(0, tk.END)
+        self.documento_entry.delete(0, tk.END)
         
         self._limpiar_seleccion()
         self._actualizar_detalles_tabla()

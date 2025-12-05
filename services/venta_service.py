@@ -1,4 +1,5 @@
 from config.database import db
+from config.environment import env
 from models.venta import Venta, DetalleVenta
 from core.exceptions import DatabaseError, ValidationError, InsufficientStockError
 from core.logger import logger
@@ -25,17 +26,35 @@ class VentaService:
             
             for row in results:
                 venta_data = dict(row)
+
+                # Compatibilidad SQLite/MySQL: fecha puede venir como str o datetime
+                raw_fecha = venta_data.get('fecha')
+                if isinstance(raw_fecha, datetime):
+                    fecha = raw_fecha
+                elif isinstance(raw_fecha, str) and raw_fecha:
+                    fecha = datetime.fromisoformat(raw_fecha)
+                else:
+                    fecha = None
+
+                raw_created = venta_data.get('created_at')
+                if isinstance(raw_created, datetime):
+                    created_at = raw_created
+                elif isinstance(raw_created, str) and raw_created:
+                    created_at = datetime.fromisoformat(raw_created)
+                else:
+                    created_at = None
+
                 venta = Venta(
                     id=venta_data['id'],
                     numero_boleta=venta_data['numero_boleta'],
-                    fecha=datetime.fromisoformat(venta_data['fecha']) if venta_data['fecha'] else None,
+                    fecha=fecha,
                     cliente_nombre=venta_data['cliente_nombre'],
                     cliente_rut=venta_data['cliente_rut'],
                     subtotal=venta_data['subtotal'],
                     iva=venta_data['iva'],
                     total=venta_data['total'],
                     usuario_id=venta_data['usuario_id'],
-                    created_at=datetime.fromisoformat(venta_data['created_at']) if venta_data['created_at'] else None
+                    created_at=created_at
                 )
                 
                 # Obtener detalles
@@ -78,17 +97,34 @@ class VentaService:
                 return None
             
             venta_data = dict(result[0])
+
+            raw_fecha = venta_data.get('fecha')
+            if isinstance(raw_fecha, datetime):
+                fecha = raw_fecha
+            elif isinstance(raw_fecha, str) and raw_fecha:
+                fecha = datetime.fromisoformat(raw_fecha)
+            else:
+                fecha = None
+
+            raw_created = venta_data.get('created_at')
+            if isinstance(raw_created, datetime):
+                created_at = raw_created
+            elif isinstance(raw_created, str) and raw_created:
+                created_at = datetime.fromisoformat(raw_created)
+            else:
+                created_at = None
+
             venta = Venta(
                 id=venta_data['id'],
                 numero_boleta=venta_data['numero_boleta'],
-                fecha=datetime.fromisoformat(venta_data['fecha']) if venta_data['fecha'] else None,
+                fecha=fecha,
                 cliente_nombre=venta_data['cliente_nombre'],
                 cliente_rut=venta_data['cliente_rut'],
                 subtotal=venta_data['subtotal'],
                 iva=venta_data['iva'],
                 total=venta_data['total'],
                 usuario_id=venta_data['usuario_id'],
-                created_at=datetime.fromisoformat(venta_data['created_at']) if venta_data['created_at'] else None
+                created_at=created_at
             )
             
             # Obtener detalles
@@ -120,6 +156,7 @@ class VentaService:
         try:
             conn = db.get_connection()
             cursor = conn.cursor()
+            adapt_query = db.adapt_query
             
             # Validaciones
             if not venta.detalles:
@@ -161,14 +198,14 @@ class VentaService:
                 venta.usuario_id
             )
             
-            cursor.execute(query_venta, params_venta)
+            cursor.execute(adapt_query(query_venta), params_venta)
             venta_id = cursor.lastrowid
             
-            # Insertar detalles y actualizar stock
+            # Insertar detalles y actualizar stock usando la misma conexión
             for detalle in venta.detalles:
                 detalle.venta_id = venta_id
                 detalle.calcular_total()
-                
+
                 query_detalle = """
                     INSERT INTO detalle_ventas 
                     (venta_id, producto_id, cantidad, precio_unitario, total_linea)
@@ -181,25 +218,48 @@ class VentaService:
                     detalle.precio_unitario,
                     detalle.total_linea
                 )
-                cursor.execute(query_detalle, params_detalle)
-                
-                # Actualizar stock y registrar movimiento
-                producto = ProductoService.obtener_por_id(detalle.producto_id)
-                nuevo_stock = producto.stock_actual - detalle.cantidad
-                
-                ProductoService.actualizar_stock(detalle.producto_id, nuevo_stock)
-                
-                InventarioService.registrar_movimiento(
-                    producto_id=detalle.producto_id,
-                    tipo="salida",
-                    cantidad=detalle.cantidad,
-                    cantidad_anterior=producto.stock_actual,
-                    cantidad_nueva=nuevo_stock,
-                    motivo=f"Venta #{venta.numero_boleta}",
-                    referencia_id=venta_id,
-                    referencia_tipo="venta",
-                    usuario_id=venta.usuario_id
+                cursor.execute(adapt_query(query_detalle), params_detalle)
+
+                # Obtener stock actual dentro de la misma transacción
+                query_producto = adapt_query("SELECT stock_actual FROM productos WHERE id = ?")
+                cursor.execute(query_producto, (detalle.producto_id,))
+                row_producto = cursor.fetchone()
+                if not row_producto:
+                    raise ValidationError(f"Producto ID {detalle.producto_id} no encontrado al actualizar stock")
+
+                stock_actual = row_producto["stock_actual"] if isinstance(row_producto, dict) else row_producto[0]
+                nuevo_stock = stock_actual - detalle.cantidad
+
+                # Validar stock no negativo por seguridad adicional
+                if nuevo_stock < 0:
+                    raise InsufficientStockError(
+                        f"Stock insuficiente para producto {detalle.producto_id}. "
+                        f"Stock actual: {stock_actual}, solicitado: {detalle.cantidad}"
+                    )
+
+                # Actualizar stock del producto
+                query_update_stock = adapt_query("UPDATE productos SET stock_actual = ? WHERE id = ?")
+                cursor.execute(query_update_stock, (nuevo_stock, detalle.producto_id))
+
+                # Registrar movimiento de inventario en la misma conexión
+                query_mov = """
+                    INSERT INTO inventario_movimientos 
+                    (producto_id, tipo, cantidad, cantidad_anterior, cantidad_nueva, 
+                     motivo, referencia_id, referencia_tipo, usuario_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """
+                params_mov = (
+                    detalle.producto_id,
+                    "salida",
+                    detalle.cantidad,
+                    stock_actual,
+                    nuevo_stock,
+                    f"Venta #{venta.numero_boleta}",
+                    venta_id,
+                    "venta",
+                    venta.usuario_id,
                 )
+                cursor.execute(adapt_query(query_mov), params_mov)
             
             conn.commit()
             logger.info(f"Venta creada: {venta.numero_boleta}")
@@ -221,9 +281,14 @@ class VentaService:
         """Generar número de boleta único"""
         try:
             # Formato: B-YYYYMMDD-XXXX
-            fecha_actual = datetime.now().strftime("%Y%m%d")
-            query = "SELECT COUNT(*) as count FROM ventas WHERE strftime('%Y%m%d', fecha) = ?"
-            result = db.execute_query(query, (fecha_actual,))
+            ahora = datetime.now()
+            fecha_actual = ahora.strftime("%Y%m%d")
+
+            # Unificar consulta para evitar incompatibilidades en los placeholders
+            query = "SELECT COUNT(*) as count FROM ventas WHERE DATE(fecha) = ?"
+            fecha_param = ahora.strftime("%Y-%m-%d")
+
+            result = db.execute_query(query, (fecha_param,))
             count = result[0]['count'] + 1 if result else 1
             
             return f"B-{fecha_actual}-{count:04d}"
@@ -246,10 +311,19 @@ class VentaService:
             ventas = []
             for row in results:
                 venta_data = dict(row)
+
+                raw_fecha = venta_data.get('fecha')
+                if isinstance(raw_fecha, datetime):
+                    fecha = raw_fecha
+                elif isinstance(raw_fecha, str) and raw_fecha:
+                    fecha = datetime.fromisoformat(raw_fecha)
+                else:
+                    fecha = None
+
                 venta = Venta(
                     id=venta_data['id'],
                     numero_boleta=venta_data['numero_boleta'],
-                    fecha=datetime.fromisoformat(venta_data['fecha']) if venta_data['fecha'] else None,
+                    fecha=fecha,
                     cliente_nombre=venta_data['cliente_nombre'],
                     cliente_rut=venta_data['cliente_rut'],
                     subtotal=venta_data['subtotal'],
